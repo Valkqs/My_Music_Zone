@@ -65,6 +65,10 @@
             <svg v-if="downloadingSongId === song.songmid" class="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
             <svg v-else xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
           </button>
+          <button @click.stop="downloadComments(song)" :disabled="downloadingCommentsSongId === song.songmid" class="p-2 rounded-full hover:bg-gray-600 ml-2" title="下载评论">
+            <svg v-if="downloadingCommentsSongId === song.songmid" class="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+            <svg v-else xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z" /></svg>
+          </button>
           <button @click.stop="play(song)" class="p-2 rounded-full hover:bg-gray-600 ml-2">
              <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /></svg>
           </button>
@@ -101,6 +105,7 @@ const results = ref([])
 const pending = ref(false)
 const error = ref(null)
 const downloadingSongId = ref(null)
+const downloadingCommentsSongId = ref(null)
 
 const placeholderText = computed(() => {
   if (searchType.value === 'song') return '歌曲或艺术家'
@@ -169,5 +174,99 @@ const downloadSong = async (song) => {
 const getAlbumArt = (albummid) => {
   if (!albummid) return 'https://placehold.co/100x100/0891b2/ffffff?text=Art'
   return `https://y.gtimg.cn/music/photo_new/T002R300x300M000${albummid}.jpg`
+}
+
+const downloadComments = async (song) => {
+  if (downloadingCommentsSongId.value || song.type !== 'song') return
+  
+  downloadingCommentsSongId.value = song.songmid
+  
+  try {
+    const allComments = []
+    let pageNo = 1
+    const pageSize = 20
+    let hasMore = true
+    
+    // 获取所有评论（分页加载）
+    while (hasMore) {
+      const response = await $fetch('/api/comment', {
+        params: {
+          id: song.songmid,
+          pageNo,
+          pageSize,
+          type: 0, // 最新评论
+          biztype: 1 // 歌曲
+        }
+      })
+      
+      console.log(`[下载评论] 第${pageNo}页响应:`, response)
+      console.log(`[下载评论] 响应结果码:`, response?.result)
+      console.log(`[下载评论] 响应数据:`, JSON.stringify(response, null, 2))
+      
+      if (response && response.result === 100 && response.data) {
+        const comments = response.data.comment || []
+        if (comments.length > 0) {
+          allComments.push(...comments)
+        }
+        
+        // 检查是否还有更多评论
+        const total = response.data.total || 0
+        if (pageNo * pageSize >= total || comments.length < pageSize) {
+          hasMore = false
+        } else {
+          pageNo++
+        }
+      } else {
+        console.log(`[下载评论] 响应结构不符合预期:`, response)
+        hasMore = false
+      }
+    }
+    
+    // 格式化评论为文本
+    let textContent = `歌曲评论 - ${song.name}\n`
+    textContent += `歌手: ${song.singers.map(s => s.name).join(', ')}\n`
+    textContent += `歌曲ID: ${song.songmid}\n`
+    textContent += `获取到的评论数量: ${allComments.length}\n`
+    textContent += `========================================\n\n`
+    
+    console.log(`[下载评论] 总共获取到 ${allComments.length} 条评论`)
+    
+    if (allComments.length === 0) {
+      textContent += '暂无评论\n'
+    } else {
+      allComments.forEach((comment, index) => {
+        textContent += `评论 ${index + 1}\n`
+        textContent += `昵称: ${comment.nick || '匿名'}\n`
+        textContent += `时间: ${comment.time || '未知'}\n`
+        textContent += `内容: ${comment.content || ''}\n`
+        if (comment.reply && comment.reply.length > 0) {
+          textContent += `回复:\n`
+          comment.reply.forEach((reply, replyIndex) => {
+            textContent += `  回复 ${replyIndex + 1}: ${reply.nick || '匿名'} - ${reply.content || ''}\n`
+          })
+        }
+        textContent += `----------------------------------------\n\n`
+      })
+    }
+    
+    // 创建下载链接
+    const blob = new Blob([textContent], { type: 'text/plain;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    const fileName = `${song.singers.map(s => s.name).join(', ')} - ${song.name} - 评论.txt`
+    link.download = fileName
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+    
+    console.log(`成功下载 ${allComments.length} 条评论`)
+  } catch (err) {
+    console.error('下载评论失败:', err)
+    alert('下载评论失败，请查看控制台获取更多信息。')
+  } finally {
+    downloadingCommentsSongId.value = null
+  }
 }
 </script>
