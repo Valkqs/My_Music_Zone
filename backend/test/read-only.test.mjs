@@ -131,3 +131,26 @@ test('missing configuration and private collections produce an empty shelf', asy
   assert.deepEqual(await music.getFavorites('12345', 'fixture'), [])
   assert.equal(fetch.mock.callCount(), 1)
 })
+
+test('search survives a regional HTTP 500 and reuses suggestions across tabs', async t => {
+  let calls = 0
+  t.mock.method(globalThis, 'fetch', async input => {
+    const url = new URL(input)
+    calls++
+    if (url.pathname.endsWith('/client_search_cp')) return new Response(null, { status: 500 })
+    if (url.pathname.endsWith('/smartbox_new.fcg')) {
+      assert.equal(url.searchParams.get('key'), 'Sky')
+      return Response.json({ code: 0, data: {
+        song: { itemlist: [{ mid: 'Song1234', name: 'Sky', singer: 'Artist' }] },
+        album: { itemlist: [{ mid: 'Disk1234', name: 'Sky', singer: 'Artist' }] },
+        singer: { itemlist: [{ mid: 'Artist12', name: 'Sky Band' }] },
+      } })
+    }
+    const track_info = { mid: 'Song1234', name: 'Sky', interval: 180, album: { mid: 'Disk1234' } }
+    return Response.json({ code: 0, songinfo: { code: 0, data: { track_info } } })
+  })
+  assert.equal((await music.search('Sky', 'song'))[0].interval, 180)
+  assert.equal((await music.search('Sky', 'album'))[0].album_mid, 'Disk1234')
+  assert.equal((await music.search('Sky', 'singer'))[0].singer_name, 'Sky Band')
+  assert.equal(calls, 3)
+})

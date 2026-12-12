@@ -22,6 +22,13 @@ export function search(key, t, pageNo = 1, pageSize = 20) {
   }
 }
 
+export function suggestions(key) {
+  return {
+    url: cgi + '/splcloud/fcgi-bin/smartbox_new.fcg',
+    data: { key, format: 'json' },
+  }
+}
+
 export function albumSongs(albumMid) {
   return rpc('albumSonglist', 'music.musichallAlbum.AlbumSongList', 'GetAlbumSongList',
     { albumMid, albumID: 0, begin: 0, num: 999, order: 2 }, { ct: 24, cv: 10000 })

@@ -20,13 +20,13 @@ function cached(key, seconds, load) {
   return value
 }
 
-async function request({ url, data }, cookie = '') {
+async function request({ url, data }, cookie = '', timeout = 5000) {
   const headers = { Referer: 'https://y.qq.com/' }
   if (cookie) headers.Cookie = cookie
   const response = await fetch(url + '?' + new URLSearchParams(data), {
-    headers, redirect: 'error', signal: AbortSignal.timeout(5000),
+    headers, redirect: 'error', signal: AbortSignal.timeout(timeout),
   })
-  if (!response.ok) throw new Error('QQ Music request failed')
+  if (!response.ok) throw new Error('QQ Music request failed', { cause: response.status })
   const result = await response.json()
   if (result.code === 4000 && result.msg === 'privacy') return { data: {} }
   if (result.code !== 0) throw new Error('QQ Music rejected query')
@@ -87,13 +87,47 @@ function singer(item) {
   }
 }
 
+// The old search endpoint occasionally returns an empty HTTP 500 for an
+// entire region. QQ's public suggestions and artist catalog remain available.
+let retryFullSearchAt = 0
+
+async function suggestedResults(key, type) {
+  const { data } = await cached('suggest:' + key, 120, () => request(query.suggestions(key)))
+  const items = (data?.[type]?.itemlist || []).filter(item => validMid(item.mid))
+  if (type === 'singer') {
+    return items.map(item => singer({ singerMID: item.mid, singerName: item.name, singerPic: item.pic }))
+  }
+  const exactArtist = data?.singer?.itemlist?.find(item =>
+    validMid(item.mid) && item.name?.toLowerCase() === key.toLowerCase())
+  if (exactArtist) {
+    const fetchCatalog = type === 'album' ? getSingerAlbums : getSingerSongs
+    const catalog = await fetchCatalog(exactArtist.mid, 1).catch(() => null)
+    if (catalog?.list.length) return catalog.list
+  }
+  if (type === 'album') {
+    return items.map(item => album({ albumMID: item.mid, albumName: item.name, singerName: item.singer }))
+  }
+  // Suggestions contain only names and IDs. Add artwork and playable metadata.
+  return Promise.all(items.slice(0, 4).map(async item =>
+    await getSong(item.mid).catch(() => null) || song({
+      mid: item.mid, id: item.id, name: item.name, singer: [{ name: item.singer }],
+    })))
+}
+
 export function search(key, type) {
   return cached('search:' + type + ':' + key, 120, async () => {
+    if (Date.now() < retryFullSearchAt) return suggestedResults(key, type)
     const t = { song: 0, album: 8, singer: 9 }[type]
-    const { data } = await request(query.search(key, t))
-    const list = data[type]?.list || []
-    return list.map({ song, album, singer }[type]).filter(item =>
-      validMid(item.songmid || item.album_mid || item.singer_mid))
+    try {
+      const { data } = await request(query.search(key, t), '', 2400)
+      const list = data[type]?.list || []
+      return list.map({ song, album, singer }[type]).filter(item =>
+        validMid(item.songmid || item.album_mid || item.singer_mid))
+    } catch (error) {
+      if (error.cause !== 500 && error.name !== 'TimeoutError') throw error
+      retryFullSearchAt = Date.now() + 120000
+      return suggestedResults(key, type)
+    }
   })
 }
 
