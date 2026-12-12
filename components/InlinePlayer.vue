@@ -1,45 +1,77 @@
 <template>
-  <div class="my-6">
-    <div v-if="pending" class="text-center text-gray-400">正在加载音乐...</div>
-    <div v-else-if="error" class="text-center text-red-400">加载失败</div>
-    <div v-else-if="songDetails" class="flex items-center p-4 bg-gray-800/50 rounded-lg">
-      <img :src="songDetails.albumArt || 'https://placehold.co/100x100/0891b2/ffffff?text=Art'" class="w-16 h-16 rounded object-cover" alt="专辑封面" />
-      <div class="ml-4 flex-grow overflow-hidden">
-        <div class="font-bold text-white text-lg truncate">{{ songDetails.name }}</div>
-        <div class="text-sm text-gray-400 truncate">{{ songDetails.singer }}</div>
-      </div>
-      <button @click="play" class="ml-4 p-3 rounded-full bg-teal-500 hover:bg-teal-600 text-white transition-transform transform hover:scale-110">
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
-        </svg>
-      </button>
+  <div class="inline-track">
+    <img v-if="details?.albumArt && !imageError" :src="details.albumArt" alt="" @error="imageError = true">
+    <Disc3 v-else :size="40" aria-hidden="true" />
+    <div v-if="details" class="info">
+      <strong :title="details.name">{{ details.name }}</strong>
+      <span class="truncate" :title="details.singer">{{ details.singer }}</span>
     </div>
+    <span v-else-if="error" class="info" role="alert">暂时无法加载曲目</span>
+    <span v-else class="info" role="status">正在加载曲目…</span>
+    <button
+      v-if="details"
+      class="play"
+      :aria-label="`${playing ? '暂停' : '播放'} ${details.name}`"
+      @click="play"
+    >
+      <Pause v-if="playing" :size="18" fill="currentColor" />
+      <Play v-else :size="18" fill="currentColor" />
+    </button>
+    <button v-else-if="error" class="retry" @click="refresh()">重试</button>
   </div>
 </template>
 
 <script setup>
+import { Disc3, Pause, Play } from 'lucide-vue-next'
 import { usePlayerStore } from '~/stores/player'
 
-const props = defineProps({
-  songmid: String
+const props = defineProps({ songmid: { type: String, required: true } })
+const player = usePlayerStore()
+const imageError = ref(false)
+const { data: details, error, refresh } = await useFetch(`/api/song-details/${props.songmid}`, {
+  server: false,
+  lazy: true,
 })
 
-const playerStore = usePlayerStore()
+const current = computed(() => player.currentSong?.songmid === props.songmid)
+const playing = computed(() => current.value && player.isPlaying)
 
-// 请求我们新创建的、正确的接口
-const { data: songDetails, pending, error } = await useFetch(`/api/song-details/${props.songmid}`)
-
-const play = () => {
-  if (songDetails.value) {
-    // 构建一个完整的 song 对象以传递给播放器
-    const songToPlay = {
-      songmid: props.songmid,
-      name: songDetails.value.name,
-      singer: songDetails.value.singer,
-      albumArt: songDetails.value.albumArt,
-      // url 会在 playSong action 中被获取
-    }
-    playerStore.playSong(songToPlay)
+function play() {
+  if (current.value && !player.currentSongError) {
+    player.togglePlay()
+  } else {
+    const song = { ...details.value, songmid: props.songmid }
+    player.playSong(song, [song])
   }
 }
 </script>
+
+<style scoped>
+.inline-track {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 2em;
+  padding: 14px 18px 14px 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.inline-track img { width: 52px; height: 52px; object-fit: cover; border-radius: 5px; }
+.info { flex: 1; min-width: 0; font-size: 15px; line-height: 1.6; }
+.info strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.info span { color: var(--muted); font-size: 13px; }
+.retry { color: var(--accent); font-size: 14px; }
+.play {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  color: var(--player);
+  background: var(--accent);
+  border-radius: 50%;
+}
+.play:hover { background: var(--text); }
+</style>

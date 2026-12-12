@@ -1,0 +1,31 @@
+[Unit]
+Description=Valk's Music Zone (Nuxt and QQ Music adapter)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+User=music-zone
+WorkingDirectory=/opt/music-zone/current
+Environment=NODE_ENV=production HOST=127.0.0.1 PORT=18437
+EnvironmentFile=-/etc/music-zone.env
+ExecStart=/usr/bin/node --max-old-space-size=192 server/index.mjs
+Restart=on-failure
+RestartSec=4
+TimeoutStopSec=15
+MemoryHigh=300M
+MemoryMax=380M
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

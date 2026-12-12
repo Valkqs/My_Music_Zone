@@ -1,43 +1,34 @@
-<template>
-  <nav v-if="totalPages > 1" class="flex items-center justify-center space-x-2 mt-8">
-    <button
-      @click="changePage(currentPage - 1)"
-      :disabled="currentPage === 1"
-      class="px-4 py-2 text-sm font-medium text-white bg-gray-800/50 rounded-md disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-700/50"
-    >
-      上一页
-    </button>
-    
-    <span class="text-gray-300">
-      第 {{ currentPage }} 页 / 共 {{ totalPages }} 页
-    </span>
+<script setup>
+import { ChevronLeft, ChevronRight } from 'lucide-vue-next'
 
-    <button
-      @click="changePage(currentPage + 1)"
-      :disabled="currentPage === totalPages"
-      class="px-4 py-2 text-sm font-medium text-white bg-gray-800/50 rounded-md disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-700/50"
-    >
-      下一页
+defineProps({
+  currentPage: { type: Number, required: true },
+  totalPages: { type: Number, required: true },
+})
+defineEmits(['page-changed'])
+</script>
+
+<template>
+  <nav v-if="totalPages > 1" aria-label="分页">
+    <button class="icon-button" title="上一页" :disabled="currentPage <= 1" @click="$emit('page-changed', currentPage - 1)">
+      <ChevronLeft :size="20" />
+    </button>
+    <span aria-live="polite">{{ currentPage }} / {{ totalPages }}</span>
+    <button class="icon-button" title="下一页" :disabled="currentPage >= totalPages" @click="$emit('page-changed', currentPage + 1)">
+      <ChevronRight :size="20" />
     </button>
   </nav>
 </template>
 
-<script setup>
-const props = defineProps({
-  currentPage: {
-    type: Number,
-    required: true
-  },
-  totalPages: {
-    type: Number,
-    required: true
-  }
-});
-
-const emit = defineEmits(['page-changed']);
-
-const changePage = (page) => {
-  if (page < 1 || page > props.totalPages) return;
-  emit('page-changed', page);
-};
-</script>
+<style scoped>
+nav {
+  margin-top: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  color: var(--muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+</style>

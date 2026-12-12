@@ -23,15 +23,6 @@ module.exports = {
       res && res.send(cacheData);
       return cacheData;
     }
-    const url =
-      {
-        // 0: 'https://c.y.qq.com/soso/fcgi-bin/search_for_qq_cp',
-        2: `https://c.y.qq.com/soso/fcgi-bin/client_music_search_songlist?remoteplace=txt.yqq.playlist&page_no=${
-          pageNo - 1
-        }&num_per_page=${pageSize}&query=${key}`,
-        // 3: 'http://c.y.qq.com/soso/fcgi-bin/client_search_user',
-      }[t] || 'http://c.y.qq.com/soso/fcgi-bin/client_search_cp';
-
     const typeMap = {
       0: 'song',
       2: 'songlist',
@@ -48,32 +39,13 @@ module.exports = {
       });
     }
 
-    let data = {
-      format: 'json', // 返回json格式
-      n: pageSize, // 一页显示多少条信息
-      p: pageNo, // 第几页
-      w: key, // 搜索关键词
-      cr: 1, // 不知道这个参数什么意思，但是加上这个参数你会对搜索结果更满意的
-      g_tk: 5381,
-      t,
-    };
-
+    const {search} = await import('../util/catalog.mjs');
+    const options = search(key, t, pageNo, pageSize);
     if (Number(t) === 2) {
-      data = {
-        query: key,
-        page_no: pageNo - 1,
-        num_per_page: pageSize,
-      };
+      options.url = 'https://c.y.qq.com/soso/fcgi-bin/client_music_search_songlist?remoteplace=txt.yqq.playlist';
+      options.data = {query: key, page_no: pageNo - 1, num_per_page: pageSize};
     }
-
-    const result = await request({
-      url,
-      method: 'get',
-      data,
-      headers: {
-        Referer: 'https://y.qq.com',
-      },
-    });
+    const result = await request(options);
 
     if (Number(raw)) {
       return res.send(result);

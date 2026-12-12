@@ -27,23 +27,8 @@ module.exports = {
       });
     }
 
-    const result = await request({
-      url: 'http://c.y.qq.com/base/fcgi-bin/fcg_global_comment_h5.fcg',
-      data: {
-        biztype,
-        topid: id,
-        loginUin: req.cookies.uin,
-        cmd: {
-          1: [8, 6], // 歌曲
-          2: [8, 9], // 专辑
-          3: [8, 9], // 歌单
-          4: [8, 9], // 排行榜
-          5: [8, 6], // mv
-        }[biztype][type],
-        pagenum: pageNo - 1,
-        pagesize: pageSize,
-      }
-    });
+    const {comments} = await import('../util/catalog.mjs');
+    const result = await request(comments(id, pageNo, pageSize, type, biztype, req.cookies.uin));
 
     if (Number(raw)) {
       res.send(result);

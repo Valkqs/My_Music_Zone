@@ -73,29 +73,9 @@ module.exports = {
       })
     }
   
-    const result = await request({
-      url: 'http://u.y.qq.com/cgi-bin/musicu.fcg',
-      data: {
-        data: JSON.stringify({
-          comm: {
-            ct: 24,
-            cv: 0
-          },
-          singerAlbum: {
-            method: "get_singer_album",
-            param: {
-              singermid,
-              order: "time",
-              begin: (pageNo - 1) * pageSize,
-              num: pageSize / 1,
-              exstatus: 1
-            },
-            module: "music.web_singer_info_svr"
-          }
-        })
-      }
-    });
-  
+    const {singerAlbums} = await import('../util/catalog.mjs');
+    const result = await request(singerAlbums(singermid, pageNo, pageSize));
+
     if (Number(raw)) {
       res.send(result);
     } else {
@@ -122,7 +102,7 @@ module.exports = {
     const {singermid, num, raw, page = 1} = req.query;
     const pageSize = num ? parseInt(num) : 20;
 
-    let cacheKey = `singer_album_${singermid}_${pageSize}_${raw}_${page}`;
+    let cacheKey = `singer_songs_${singermid}_${pageSize}_${raw}_${page}`;
     let cacheData = cache.get(cacheKey)
     if (cacheData) {
       return res.send(cacheData);
@@ -134,28 +114,9 @@ module.exports = {
       })
     }
   
-    const result = await request({
-      url: 'http://u.y.qq.com/cgi-bin/musicu.fcg',
-      data: {
-        data: JSON.stringify({
-          comm: {
-            ct: 24,
-            cv: 0
-          },
-          singer: {
-            method: "get_singer_detail_info",
-            param: {
-              sort: 5,
-              singermid,
-              sin:  (page - 1) * num,
-              num: pageSize,
-            },
-            module: "music.web_singer_info_svr"
-          }
-        })
-      }
-    });
-  
+    const {singerSongs} = await import('../util/catalog.mjs');
+    const result = await request(singerSongs(singermid, page, pageSize));
+
     if (Number(raw)) {
       res.send(result);
     } else {

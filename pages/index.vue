@@ -1,190 +1,106 @@
 <template>
   <div>
-    <!-- Hero Section: Floating Album Covers -->
-    <section class="relative w-full h-[500px] overflow-hidden bg-slate-200 flex items-center justify-center">
-      <!-- Cloudinary Background Image -->
-      <CldImage
-        src="JinHua_wvkasl"
-        alt="网站背景图"
-        width="1920"
-        height="1080"
-        class="absolute inset-0 w-full h-full object-cover z-0"
-        format="auto"
-        quality="auto"
-        :modifiers="{ effect: 'blur:100' }"
-      />
-
-      <!-- Floating images container -->
-      <div class="absolute inset-0 z-10 opacity-80">
-        <!-- Album Cover 1 -->
-        <div 
-          class="absolute w-40 h-40 md:w-52 md:h-52" 
-          style="top: 10%; left: 5%; animation: float 8s ease-in-out infinite;"
-        >
-          <CldImage 
-            src="album1_47_grk5bt" 
-            width="208"
-            height="208"
-            alt="浮动专辑封面1"
-            class="w-full h-full rounded-lg shadow-2xl transform -rotate-12"
-            format="auto" quality="auto"
-          />
-        </div>
-        <!-- ... 其他浮动专辑封面 ... -->
-        <div 
-          class="absolute w-32 h-32 md:w-40 md:h-40" 
-          style="top: 15%; right: 10%; animation: float 12s ease-in-out infinite; animation-delay: -2s;"
-        >
-          <CldImage 
-            src="album2_pmt9fb"
-            width="160"
-            height="160"
-            alt="浮动专辑封面2"
-            class="w-full h-full rounded-lg shadow-2xl transform rotate-6"
-            format="auto" quality="auto"
-          />
-        </div>
-        <div 
-          class="absolute w-28 h-28 md:w-36 md:h-36" 
-          style="bottom: 10%; left: 20%; animation: float 10s ease-in-out infinite; animation-delay: -5s;"
-        >
-          <CldImage 
-            src="album3_xe8x8y"
-            width="144"
-            height="144"
-            alt="浮动专辑封面3"
-            class="w-full h-full rounded-lg shadow-2xl transform rotate-3"
-            format="auto" quality="auto"
-          />
-        </div>
-        <div 
-          class="absolute w-36 h-36 md:w-48 md:h-48" 
-          style="bottom: 15%; right: 25%; animation: float 9s ease-in-out infinite; animation-delay: -7s;"
-        >
-          <CldImage 
-            src="darkside_qphm4u"
-            width="192"
-            height="192"
-            alt="浮动专辑封面4"
-            class="w-full h-full rounded-lg shadow-2xl transform -rotate-3"
-            format="auto" quality="auto"
-          />
-        </div>
-        <div 
-          class="absolute w-32 h-32 hidden md:block" 
-          style="top: 60%; left: 8%; animation: float 11s ease-in-out infinite; animation-delay: -3s;"
-        >
-          <CldImage 
-            src="album6_rxitq7"
-            width="128"
-            height="128"
-            alt="浮动专辑封面5"
-            class="w-full h-full rounded-lg shadow-2xl transform rotate-12"
-            format="auto" quality="auto"
-          />
-        </div>
-        <div 
-          class="absolute w-32 h-32 hidden lg:block" 
-          style="top: 55%; right: 12%; animation: float 13s ease-in-out infinite; animation-delay: -1s;"
-        >
-          <CldImage 
-            src="album5_ptz4jw"
-            width="128"
-            height="128"
-            alt="浮动专辑封面6"
-            class="w-full h-full rounded-lg shadow-2xl transform -rotate-6"
-            format="auto" quality="auto"
-          />
-        </div>
-      </div>
-
-      <!-- Overlay Text -->
-      <div class="relative z-20 text-center px-4">
-        <h1 class="text-4xl md:text-6xl font-extrabold tracking-tight text-white" style="text-shadow: 2px 2px 8px rgba(0,0,0,0.6);">Welcome</h1>
-        <p class="mt-4 max-w-2xl mx-auto text-lg text-white" style="text-shadow: 1px 1px 4px rgba(0,0,0,0.6);">to my music zone</p>
+    <section class="intro">
+      <img class="river" src="/river.webp" fetchpriority="high" alt="">
+      <div class="wrap welcome">
+        <h1>你好，我是青衫</h1>
+        <p>在这里，分享我喜欢的摇滚、爵士与古典乐。</p>
+        <button class="primary" @click="listen"><Play :size="16" fill="currentColor"/> 随便听听</button>
       </div>
     </section>
-
-    <!-- Self-introduction Section: 自我介绍 -->
-    <section id="about" class="py-20 sm:py-32">
-      <div class="container mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-12 items-center">
-          <!-- 个人照片 -->
-          <div class="md:col-span-1 flex justify-center">
-            <div class="w-64 h-64 rounded-full overflow-hidden shadow-2xl ring-4 ring-teal-400/50">
-               <CldImage 
-                 src="head_i3v0do" 
-                 width="256"
-                 height="256"
-                 alt="个人照片"
-                 class="w-full h-full object-cover"
-                 :modifiers="{
-                    effect: 'sharpen',
-                    gravity: 'face',
-                    zoom: 0.8
-                 }"
-                 format="auto"
-                 quality="auto"
-               />
-            </div>
+    <div class="wrap home">
+      <section>
+        <div class="heading">
+          <h2>{{ recent?.length ? '最近收藏' : '我的唱片架' }}</h2>
+          <div class="switch" v-if="!recent?.length">
+            <button class="icon-button" aria-label="专辑视图" :aria-pressed="!asList" @click="asList = false"><LayoutGrid :size="19"/></button>
+            <button class="icon-button" aria-label="曲目视图" :aria-pressed="asList" @click="asList = true"><ListMusic :size="20"/></button>
           </div>
-          <!-- 自我介绍文本 -->
-          <div class="md:col-span-2">
-            <h2 class="text-3xl font-bold tracking-tight text-white sm:text-4xl">About</h2>
-            <p class="mt-6 text-lg leading-8 text-gray-300">
-              你好，欢迎来到我的音乐空间。我是青衫，一名音乐爱好者，热衷于探索摇滚、爵士和古典。
-            </p>
-            <p class="mt-4 text-lg leading-8 text-gray-300">
-              这个网站是我与世界分享作品的角落。你可以在这里听到我最近在听的专辑，阅读专辑背后的故事，或者只是随意逛逛。希望音乐能为你带来片刻的宁静或一丝共鸣。
-            </p>
-            <p class="mt-4 text-lg leading-8 text-gray-300">
-              搜索请点击右上角<NuxtLink to="/music" class="text-teal-400 font-semibold hover:underline">音乐库</NuxtLink>。看博客请点击右上角<NuxtLink to="/blog" class="text-teal-400 font-semibold hover:underline">博客</NuxtLink>。
-            </p>
-          </div>
+          <NuxtLink v-else to="/music">全部专辑 <ArrowRight :size="16"/></NuxtLink>
         </div>
-      </div>
-    </section>
-
-     <!-- Featured Music Section: 最近收藏的专辑 -->
-    <section class="bg-cyan-700 py-20 sm:py-32">
-      <div class="container mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="text-center">
-          <h2 class="text-3xl font-bold tracking-tight text-white sm:text-4xl">最近收藏</h2>
-          <p class="mt-4 text-lg leading-8 text-gray-300">一些我最近收藏的专辑。</p>
+        <TrackList v-if="asList" :songs="selections" />
+        <div v-else class="album-grid">
+          <AlbumCard v-for="album of albums" :key="album.album_mid" :album="album" />
         </div>
-        
-        <!-- 加载与错误状态处理 -->
-        <div v-if="pending" class="text-center text-white mt-16">正在加载收藏...</div>
-        <div v-else-if="error" class="text-center text-red-300 mt-16">加载收藏失败: {{ error.message }}</div>
-        
-        <!-- 专辑列表 -->
-        <div v-else-if="collectedAlbums && collectedAlbums.length" class="mt-16 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-          <AlbumCard v-for="album in collectedAlbums.slice(0, 3)" :key="album.album_mid" :album="album" />
+      </section>
+      <section v-if="articles?.length" class="journal">
+        <div class="heading">
+          <h2>音乐随笔</h2>
+          <NuxtLink to="/blog">全部随笔 <ArrowRight :size="16"/></NuxtLink>
         </div>
-
-        <div v-else class="text-center text-gray-300 mt-16">暂无收藏专辑。</div>
-      </div>
-    </section>
-
+        <div class="entries">
+          <NuxtLink class="note" v-for="a of articles.slice(0,2)" :key="a.slug" :to="'/blog/' + a.slug">
+            <img v-if="a.cover" width="130" height="88" :src="a.cover" alt="" loading="lazy">
+            <div><time :datetime="a.date">{{ a.date.replaceAll('-', '.') }}</time><h3>{{ a.title }}</h3></div>
+          </NuxtLink>
+        </div>
+      </section>
+    </div>
   </div>
 </template>
 
 <script setup>
-// 使用 useFetch 来获取收藏的专辑数据
-const { data: collectedAlbums, pending, error } = await useFetch('/api/user/collected-albums');
+import { ArrowRight, LayoutGrid, ListMusic, Play } from 'lucide-vue-next'
+import { usePlayerStore } from '~/stores/player'
+import { recordShelf, selections } from '~/utils/collection'
+const player = usePlayerStore()
+const asList = ref(false)
+const [{ data: recent }, { data: articles }] = await Promise.all([
+  useFetch('/api/user/collected-albums', { retry: 0 }),
+  useFetch('/api/articles'),
+])
+const albums = computed(() => recent.value?.length ? recent.value.slice(0, 6) : recordShelf)
+
+function listen() {
+  const choices = selections.filter(item => item.songmid !== player.currentSong?.songmid)
+  const track = choices[Math.floor(Math.random() * choices.length)]
+  player.playSong(track, selections)
+}
 </script>
 
-<style>
-/* 定义浮动动画 */
-@keyframes float {
-	0% {
-		transform: translatey(0px);
-	}
-	50% {
-		transform: translatey(-20px);
-	}
-	100% {
-		transform: translatey(0px);
-	}
+<style scoped>
+.intro { position: relative; isolation: isolate; display: grid; align-items: center; min-height: clamp(288px,24.5vw,392px) }
+.river, .intro::after { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1 }
+.river { object-position: 50% 54% }
+.intro::after { content: ''; background: linear-gradient(90deg, #074d64da 0%, #08576e88 35%, #0b56711a 76%), linear-gradient(0deg,#0753714d,transparent 58%) }
+.welcome { padding-block: 48px }
+h1 { font-family: var(--serif); font-size: clamp(38px, 3.65vw, 58px); letter-spacing: .035em; line-height: 1.3; font-weight: 600 }
+.welcome p { margin: 13px 0 29px; font-size: clamp(15px,1.22vw,18px); line-height: 1.8; letter-spacing: .04em; color: #eefbff }
+.welcome .primary { padding-inline: 24px }
+.home { padding: clamp(28px,2.4vw,42px) 0 64px }
+.heading, .switch, .heading a, .note { display: flex; align-items: center }
+.heading { margin-bottom: 20px; justify-content: space-between }
+.heading h2 { font-size: clamp(21px,1.7vw,26px); letter-spacing: .025em; font-weight: 600 }
+.heading a { gap: 8px; font-size: 14px; color: var(--muted) }
+.heading a:hover, .note:hover h3 { color: var(--accent) }
+.switch { gap: 4px }
+.switch button { border-radius: 7px; color: var(--muted) }
+.switch [aria-pressed=true] { color: white; background: #ffffff20 }
+.journal { margin-top: clamp(38px,3.8vw,60px); border-top: 1px solid var(--line); padding-top: 32px }
+.entries { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 28px }
+.note { gap: 20px }
+.note img { border-radius: 5px }
+.note time { color: var(--muted); font-size: 13px; letter-spacing: .05em }
+.note h3 { font-size: clamp(17px,1.45vw,22px); margin-top: 8px; font-weight: 500 }
+@media (min-width: 541px) and (max-width: 1040px) { .album-grid { grid-template-columns: repeat(3,minmax(0,1fr)) } }
+@media (min-width: 1041px) and (max-height: 840px) {
+  .intro { min-height: clamp(228px, calc(100svh - 14vw - 325px), 24vw) }
+  .welcome { padding-block: 28px }
+  h1 { font-size: 42px }
+  .welcome p { margin: 8px 0 20px }
+  .home { padding-top: 20px }
+  .heading { margin-bottom: 14px }
+}
+@media (max-width: 830px) { .entries { grid-template-columns: 1fr } }
+@media (max-width: 600px) {
+  .intro { min-height: 260px }
+  .river { object-position: 75% 50% }
+  .intro::after { background: linear-gradient(90deg,#074d64da,#074d6499 65%,#074d6440) }
+  .welcome p { font-size: 14px; margin: 10px 0 24px; letter-spacing: 0 }
+  .welcome .primary { font-size: 14px; padding: 9px 18px; min-height: 40px }
+  .heading { margin-bottom: 14px }
+  .note img { width: 30%; height: 72px }
+  .note { gap: 14px }
+  .entries { gap: 18px }
 }
 </style>

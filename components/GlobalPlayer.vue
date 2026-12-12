@@ -1,183 +1,182 @@
 <template>
-  <!-- 只有在有当前歌曲时才显示播放器 -->
-  <div v-if="playerStore.currentSong" class="relative bg-cyan-700/90 backdrop-blur-sm border-t border-gray-700 shadow-lg text-white">
-    <!-- 播放进度条 -->
-    <input
-      type="range"
-      :value="currentTime"
-      :max="duration"
-      @input="onSeek"
-      class="w-full h-1.5 bg-gray-600 rounded-lg appearance-none cursor-pointer range-sm dark:bg-gray-700"
-      style="--thumb-color: #2dd4bf;"
-    >
-
-    <div class="container mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="h-20 flex items-center justify-between">
-        <!-- 歌曲信息 -->
-        <div class="flex items-center space-x-4 w-1/3 overflow-hidden">
-          <img
-            v-if="playerStore.currentSong.albumArt"
-            :src="playerStore.currentSong.albumArt"
-            class="h-12 w-12 rounded flex-shrink-0 object-cover"
-            alt="专辑封面"
-          />
-          <img 
-            v-else
-            src="https://placehold.co/100x100/0891b2/ffffff?text=Art" 
-            class="h-12 w-12 rounded flex-shrink-0" 
-            alt="专辑封面占位图"
-          >
-          <div>
-            <h3 class="font-semibold truncate">{{ playerStore.currentSong.name }}</h3>
-            <p class="text-sm text-gray-400 truncate">{{ playerStore.currentSong.singer }}</p>
+  <footer class="player" aria-label="音乐播放器">
+    <audio ref="audio" preload="metadata" @ended="player.skip(1)" @timeupdate="time = audio.currentTime"
+      @durationchange="updateDuration" @error="onError" @pause="onPause" />
+    <div class="wrap console">
+      <div class="now">
+        <component :is="song.albummid ? NuxtLink : 'div'" class="cover"
+          :to="song.albummid ? '/album/' + song.albummid : undefined" :aria-label="song.albumname || song.name">
+          <img v-if="art && !failedArt" :src="art" width="50" height="50" alt="" @error="failedArt = true">
+          <Disc3 v-else :size="30"/>
+        </component>
+        <div class="credit">
+          <div class="track"><strong class="truncate">{{ song.name }}</strong>
+            <a v-if="player.stream?.preview" :href="official" target="_blank" rel="noopener noreferrer" title="去 QQ 音乐查看完整版">试听</a>
           </div>
+          <a v-if="player.currentSongError" class="problem" :href="official" target="_blank" rel="noopener noreferrer">
+            {{ player.currentSongError }} · QQ 音乐 ↗
+          </a>
+          <span v-else class="truncate">{{ song.singer }}</span>
         </div>
-
-        <!-- 播放控制 -->
-        <div class="flex items-center space-x-4">
-          <button @click="playerStore.playPrev()" class="p-2 rounded-full hover:bg-gray-600 transition-colors">
-            <svg class="h-6 w-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg>
+        <button class="icon-button like" :aria-pressed="player.isFavorite(song)" :aria-label="player.isFavorite(song) ? '取消收藏' : '收藏歌曲'" @click="player.toggleFavorite(song)">
+          <Heart :size="18" :fill="player.isFavorite(song) ? 'currentColor' : 'none'" />
+        </button>
+      </div>
+      <div class="transport">
+        <div class="controls">
+          <button class="icon-button" aria-label="上一首" @click="player.skip(-1)"><SkipBack :size="18" fill="currentColor"/></button>
+          <button class="play icon-button" :aria-label="player.isPlaying ? '暂停' : '播放'" :disabled="player.loading" @click="player.togglePlay()">
+            <LoaderCircle v-if="player.loading" class="spinner" :size="18"/>
+            <Pause v-else-if="player.isPlaying" :size="18" fill="currentColor"/>
+            <Play v-else :size="18" fill="currentColor" style="margin-left:2px"/>
           </button>
-          <button @click="playerStore.togglePlay()" class="w-12 h-12 flex items-center justify-center bg-teal-500 hover:bg-teal-600 text-white rounded-full text-2xl transition-transform transform hover:scale-110">
-            <svg v-if="!playerStore.isPlaying" xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /></svg>
-            <svg v-else xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6" /></svg>
-          </button>
-          <button @click="playerStore.playNext()" class="p-2 rounded-full hover:bg-gray-600 transition-colors">
-            <svg class="h-6 w-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg>
-          </button>
+          <button class="icon-button" aria-label="下一首" @click="player.skip(1)"><SkipForward :size="18" fill="currentColor"/></button>
         </div>
-
-        <!-- 音量和其他控制 -->
-        <div class="flex items-center space-x-4 w-1/3 justify-end">
-          <span class="text-xs">{{ formatTime(currentTime) }} / {{ formatTime(duration) }}</span>
-          <div class="flex items-center space-x-2">
-            <button @click="toggleMute">
-              <svg v-if="volume > 0" class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" /></svg>
-              <svg v-else class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l-2-2m0 0l-2-2m2 2l2-2m-2 2l-2 2" /></svg>
-            </button>
-            <input 
-              type="range" 
-              min="0" 
-              max="1" 
-              step="0.01" 
-              :value="volume"
-              @input="onVolumeChange"
-              class="w-24 h-1 bg-gray-600 rounded-lg appearance-none cursor-pointer range-sm"
-              style="--thumb-color: #ffffff;"
-            />
-          </div>
+        <div class="timeline">
+          <span>{{ clock(time) }}</span>
+          <input type="range" min="0" :max="duration || 1" :disabled="!duration" step="0.1" :value="time"
+            :style="level(time / (duration || 1))" aria-label="播放进度" @input="audio.currentTime = +$event.target.value" />
+          <span>{{ clock(duration || song.interval) }}</span>
         </div>
       </div>
+      <div class="extra">
+        <div class="volume">
+          <button class="icon-button" :aria-label="volume > 0 ? '静音' : '取消静音'" @click="mute">
+            <Volume2 v-if="volume > 0" :size="19"/><VolumeX v-else :size="19"/>
+          </button>
+          <input v-model.number="volume" :style="level(volume)" type="range" min="0" max="1" step="0.01" aria-label="音量" />
+        </div>
+        <button class="icon-button" aria-label="播放列表" :aria-expanded="open" @click="open = !open"><ListMusic :size="21"/></button>
+      </div>
     </div>
-    <!-- 隐藏的 Audio 元素 -->
-    <audio ref="audioElement" @timeupdate="onTimeUpdate" @loadedmetadata="onLoadedMetadata" @ended="playerStore.playNext()"></audio>
-    
-    <!-- 新增：错误信息遮罩层 -->
-    <div v-if="playerStore.currentSongError" class="absolute inset-0 bg-black/70 flex items-center justify-center">
-      <p class="text-red-400 text-center px-4">{{ playerStore.currentSongError }}</p>
-    </div>
-  </div>
+    <template v-if="open">
+      <div class="backdrop" @click="open = false"></div>
+      <section class="queue" aria-label="当前播放列表">
+        <header>播放列表 · {{ player.playlist.length }} <button class="icon-button" aria-label="关闭列表" @click="open = false"><X :size="18"/></button></header>
+        <button v-for="(track, i) of player.playlist" :key="track.songmid" class="queue-item" :class="{ active: i === player.currentSongIndex }" @click="player.playSong(track)">
+          <span class="truncate">{{ track.name }}</span><small class="truncate">{{ track.singer }}</small>
+        </button>
+      </section>
+    </template>
+  </footer>
 </template>
 
 <script setup>
-import { ref, onMounted, watch } from 'vue'
+import { Disc3, Heart, ListMusic, LoaderCircle, Pause, Play, SkipBack, SkipForward, Volume2, VolumeX, X } from 'lucide-vue-next'
+import { NuxtLink } from '#components'
 import { usePlayerStore } from '~/stores/player'
-
-const playerStore = usePlayerStore()
-const audioElement = ref(null)
-
-const currentTime = ref(0)
+const player = usePlayerStore()
+const song = computed(() => player.currentSong)
+const art = computed(() => song.value.albumArt || player.stream?.albumArt)
+const official = computed(() => 'https://y.qq.com/n/ryqq/songDetail/' + song.value.songmid)
+const audio = ref(null)
+const time = ref(0)
 const duration = ref(0)
-const volume = ref(1)
-let lastVolume = 1
-
-onMounted(() => {
-  if (audioElement.value) {
-    audioElement.value.volume = volume.value
-  }
-})
-
-watch(() => playerStore.currentSong, (newSong) => {
-  if (newSong && newSong.url && audioElement.value) {
-    audioElement.value.src = newSong.url
-    audioElement.value.volume = volume.value
-    if (playerStore.isPlaying) {
-      audioElement.value.play().catch(e => console.error("播放失败:", e));
-    }
-  }
-}, { deep: true })
-
-watch(() => playerStore.isPlaying, (isPlaying) => {
-  if (!audioElement.value) return
-  // 只有在没有错误时才响应播放/暂停
-  if (!playerStore.currentSongError) {
-    if (isPlaying) {
-      audioElement.value.play().catch(e => console.error("播放失败:", e));
-    } else {
-      audioElement.value.pause()
-    }
-  }
-})
-
-const onTimeUpdate = (e) => {
-  currentTime.value = e.target.currentTime
-}
-
-const onLoadedMetadata = (e) => {
-  duration.value = e.target.duration
-}
-
-const onSeek = (e) => {
-  if (audioElement.value) {
-    audioElement.value.currentTime = e.target.value
-  }
-}
-
-const onVolumeChange = (e) => {
-  volume.value = parseFloat(e.target.value)
-  if (audioElement.value) {
-    audioElement.value.volume = volume.value
-  }
-}
-
-const toggleMute = () => {
-  if (volume.value > 0) {
+const open = ref(false)
+const failedArt = ref(false)
+const volume = ref(.75)
+let lastVolume = .75
+function clock(s = 0) { return Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0') }
+function level(value) { return { '--fill': 100 * value + '%' } }
+function mute() {
+  if (volume.value) {
     lastVolume = volume.value
     volume.value = 0
-  } else {
-    volume.value = lastVolume
-  }
-  if (audioElement.value) {
-    audioElement.value.volume = volume.value
-  }
+  } else volume.value = lastVolume
 }
-
-const formatTime = (seconds) => {
-  if (isNaN(seconds) || seconds < 0) return '0:00'
-  const minutes = Math.floor(seconds / 60)
-  const remainingSeconds = Math.floor(seconds % 60)
-  return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`
+function updateDuration() { duration.value = Number.isFinite(audio.value.duration) ? audio.value.duration : 0 }
+function onError() {
+  if (!player.stream || !audio.value.error) return
+  player.currentSongError = '播放失败'
+  player.isPlaying = false
 }
+function onPause() {
+  if (audio.value.paused && !audio.value.ended && player.stream) player.isPlaying = false
+}
+function escape(e) { if (e.key === 'Escape') open.value = false }
+onMounted(() => {
+  player.restoreFavorites()
+  audio.value.volume = volume.value
+  window.addEventListener('keydown', escape)
+})
+onUnmounted(() => window.removeEventListener('keydown', escape))
+watch(volume, value => { audio.value.volume = value })
+watch(art, () => { failedArt.value = false })
+watch(() => player.requestId, () => {
+  audio.value.pause()
+  audio.value.removeAttribute('src')
+  audio.value.load()
+  duration.value = time.value = 0
+})
+watch(() => player.isPlaying, async play => {
+  const el = audio.value
+  const source = player.stream?.url
+  if (!play || !source) return el.pause()
+  if (el.src !== source) el.src = source
+  try { await el.play() }
+  catch (error) {
+    if (source !== player.stream?.url || error.name === 'AbortError') return
+    player.isPlaying = false
+    if (error.name !== 'NotAllowedError') player.currentSongError = '播放失败'
+  }
+})
 </script>
 
-<style>
-/* 自定义 range input 的样式 */
-input[type="range"]::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 12px;
-  height: 12px;
-  background: var(--thumb-color, #2dd4bf);
-  border-radius: 50%;
-  cursor: pointer;
+<style scoped>
+.player { position: fixed; inset: auto 0 0; background: var(--player); z-index: 20; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom) }
+.console { display: grid; grid-template-columns: minmax(0,1fr) min(39vw,540px) minmax(0,1fr); align-items: center; gap: 24px; height: var(--bar) }
+.now, .extra, .controls, .volume, .timeline, .track, .cover { display: flex; align-items: center }
+.now, .credit { min-width: 0 }
+.now { gap: 14px }
+.cover { justify-content: center; flex: none; width: 50px; height: 50px; background: #0002; border-radius: 5px; overflow: hidden }
+.credit { font-size: 13px; color: var(--muted) }
+.track { gap: 7px; color: white; margin-bottom: 4px; font-size: 15px }
+.track a { font-size: 10px; white-space: nowrap; border: 1px solid #88fae190; padding: 1px 4px; border-radius: 4px; color: var(--accent) }
+.problem { color: #ffe8c9; font-size: 12px }
+.like[aria-pressed=true], .active { color: var(--accent) }
+.controls { gap: 15px; justify-content: center }
+.play { color: var(--player); background: white; height: 38px; width: 38px }
+.play:not(:disabled):hover { background: var(--accent) }
+.timeline { font-size: 11px; font-variant-numeric: tabular-nums; gap: 12px; color: var(--muted); margin-top: 4px }
+.timeline span { min-width: 28px }
+.timeline span:first-child { text-align: right }
+input { width: 100%; appearance: none; border: 0; height: 16px; background: linear-gradient(to right, var(--accent) var(--fill), #ffffff45 var(--fill)) center / 100% 3px no-repeat }
+input:disabled { opacity: 1 }
+input::-webkit-slider-thumb { appearance: none; border-radius: 50%; width: 9px; height: 9px; background: var(--text) }
+input::-moz-range-thumb { border-radius: 50%; width: 9px; height: 9px; background: var(--text); border: none }
+.extra { gap: 24px; justify-content: flex-end }
+.volume { gap: 4px }
+.volume input { width: 80px }
+.spinner { animation: spin 1s linear infinite }
+@keyframes spin { to { transform: rotate(360deg) } }
+.backdrop { position: fixed; inset: 0 0 calc(var(--bar) + env(safe-area-inset-bottom)); background: #00394944 }
+.queue { position: absolute; bottom: calc(100% + 10px); right: var(--gutter); width: min(390px,90%); padding: 0 20px 10px; max-height: 55dvh; overflow-y: auto; background: var(--player); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px #00334250 }
+.queue header, .queue-item { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0 }
+.queue header { position: sticky; top: 0; background: var(--player); font-weight: 600 }
+.queue-item { font-size: 14px; border-top: 1px solid var(--line) }
+.queue-item:hover { color: var(--accent) }
+.queue-item small { max-width: 46%; opacity: .8 }
+@media (max-width: 950px) {
+  .console { grid-template-columns: minmax(0,1fr) 40% auto; gap: 12px }
+  .extra { gap: 10px }
+  .volume input { width: 56px }
+  .now { gap: 8px }
 }
-
-input[type="range"]::-moz-range-thumb {
-  width: 12px;
-  height: 12px;
-  background: var(--thumb-color, #2dd4bf);
-  border-radius: 50%;
-  cursor: pointer;
-  border: none;
+@media (max-width: 760px) {
+  .console { grid-template-columns: minmax(0,1fr) auto auto; gap: 8px }
+  .volume, .timeline span, .like { display: none }
+  .timeline { position: absolute; top: -9px; left: 0; width: 100%; margin-top: 0 }
+  .timeline input::-webkit-slider-thumb { opacity: 0 }
+  .controls { gap: 2px }
+  .cover { width: 42px; height: 42px }
+  .credit { font-size: 12px }
+  .track { font-size: 14px }
+}
+@media (max-width: 410px) {
+  .console { gap: 3px }
+  .controls .icon-button:not(.play), .extra .icon-button { width: 31px }
+  .track { font-size: 13px; gap: 4px }
+  .credit { font-size: 11px }
+  .problem { font-size: 10px }
 }
 </style>

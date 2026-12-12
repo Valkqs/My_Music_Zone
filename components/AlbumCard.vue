@@ -1,49 +1,26 @@
 <template>
-  <!-- 用 NuxtLink 包裹整个卡片，并使用计算属性来确保链接正确 -->
-  <NuxtLink v-if="albumId" :to="`/album/${albumId}`" class="block">
-    <div class="bg-gray-800/50 rounded-lg overflow-hidden shadow-lg transform hover:-translate-y-2 transition-transform duration-300 cursor-pointer group">
-      <div class="w-full aspect-square overflow-hidden">
-        <img 
-          :src="album.album_pic || 'https://placehold.co/300x300/0891b2/ffffff?text=Album'" 
-          class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300" 
-          alt="专辑封面" 
-        />
-      </div>
-      <div class="p-4">
-        <h3 class="font-semibold text-white truncate">{{ album.album_name }}</h3>
-        <p class="mt-1 text-sm text-gray-400 truncate">{{ album.singer_name }}</p>
-      </div>
+  <NuxtLink class="sleeve" :to="'/album/' + album.album_mid" :title="album.album_name">
+    <div class="artwork">
+      <Disc3 v-if="!album.album_pic || failed" :size="48" :stroke-width="1" />
+      <img v-else :src="album.album_pic" alt="" width="360" height="360" loading="lazy" @error="failed = true">
     </div>
+    <strong class="truncate">{{ album.album_name }}</strong>
+    <span class="truncate">{{ album.singer_name }}</span>
   </NuxtLink>
-  <!-- 如果没有有效的ID，则显示为一个不可点击的卡片 -->
-  <div v-else class="block">
-     <div class="bg-gray-800/50 rounded-lg overflow-hidden shadow-lg">
-      <div class="w-full aspect-square overflow-hidden">
-        <img 
-          :src="album.album_pic || 'https://placehold.co/300x300/0891b2/ffffff?text=Album'" 
-          class="w-full h-full object-cover" 
-          alt="专辑封面" 
-        />
-      </div>
-      <div class="p-4">
-        <h3 class="font-semibold text-white truncate">{{ album.album_name }}</h3>
-        <p class="mt-1 text-sm text-gray-400 truncate">{{ album.singer_name }}</p>
-      </div>
-    </div>
-  </div>
 </template>
 
 <script setup>
-import { computed } from 'vue';
-
-const props = defineProps({
-  album: Object
-});
-
-// 创建一个计算属性来智能获取专辑ID
-const albumId = computed(() => {
-  if (!props.album) return null;
-  // 依次尝试从不同的可能字段中获取ID
-  return props.album.album_mid || props.album.albumMID || props.album.mid;
-});
+import { Disc3 } from 'lucide-vue-next'
+defineProps({ album: { type: Object, required: true } })
+const failed = ref(false)
 </script>
+
+<style scoped>
+.sleeve { display: block; min-width: 0 }
+.artwork { background: var(--panel); display: grid; place-items: center; aspect-ratio: 1; border-radius: 7px; overflow: hidden }
+.artwork img { width: 100%; height: auto; aspect-ratio: 1; transition: transform .35s ease }
+.sleeve:hover img { transform: scale(1.035) }
+.sleeve:hover strong { color: var(--accent) }
+strong { font-size: 15px; line-height: 1.45; margin-top: 13px; font-weight: 600 }
+span { font-size: 13px; margin-top: 4px; color: var(--muted) }
+</style>

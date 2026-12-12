@@ -1,99 +1,105 @@
 <template>
-  <main class="py-12">
-    <div v-if="pending" class="text-center text-gray-300 py-20">正在加载文章...</div>
-    <div v-else-if="error" class="text-center text-red-400 py-20">
-        <p>抱歉，加载文章失败或文章不存在。</p>
-        <p class="text-sm mt-2">错误: {{ error.message }}</p>
-    </div>
-    <div v-else-if="doc" class="container mx-auto px-4 sm:px-6 lg:px-8 max-w-3xl">
-      <!-- 文章头部 -->
-      <div class="text-center mb-12">
-        <p class="text-gray-400">{{ formatDate(doc.date) }}</p>
-        <h1 class="text-4xl md:text-5xl font-bold text-white mt-2">{{ doc.title }}</h1>
+  <div class="wrap subpage reading">
+    <NuxtLink class="back" to="/blog"><ArrowLeft :size="17" /> 音乐随笔</NuxtLink>
+    <p v-if="pending" role="status">正在加载随笔…</p>
+    <p v-else-if="error" role="alert">
+      <template v-if="error.statusCode === 404">没有找到这篇随笔。</template>
+      <template v-else>随笔暂时无法加载。<button @click="refresh()">重试</button></template>
+    </p>
+    <article v-else-if="doc">
+      <header>
+        <h1>{{ doc.title }}</h1>
+        <time :datetime="doc.date">{{ doc.date.replaceAll('-', '.') }}</time>
+      </header>
+      <img v-if="doc.cover" class="cover" :src="doc.cover" alt="">
+      <div class="prose">
+        <template v-for="(block, index) in doc.content" :key="index">
+          <div v-if="block.type === 'html'" v-html="block.content" />
+          <InlinePlayer v-else-if="block.type === 'player'" :songmid="block.props.songmid" />
+        </template>
       </div>
-      
-      <!-- 文章封面 -->
-      <div class="w-full aspect-video rounded-lg overflow-hidden mb-12">
-        <CldImage
-          :src="doc.cover || 'my-music-site/blog-placeholder'"
-          :alt="doc.title"
-          width="1200"
-          height="675"
-          class="w-full h-full object-cover"
-          format="auto"
-          quality="auto"
-        />
-      </div>
-
-      <!-- 文章内容渲染区域 -->
-      <div class="prose prose-invert prose-lg max-w-none">
-        <!-- 遍历内容块 -->
-        <div v-for="(block, index) in doc.content" :key="index">
-          <!-- 如果是 HTML 块，用 v-html 渲染 -->
-          <div v-if="block.type === 'html'" v-html="block.content"></div>
-          <!-- 如果是播放器块，渲染 InlinePlayer 组件 -->
-          <InlinePlayer v-if="block.type === 'player'" :songmid="block.props.songmid" />
-          <!-- 新增：如果是图片块，渲染 CldImage 组件 -->
-          <CldImage
-            v-if="block.type === 'cld-image'"
-            :src="block.props.src"
-            :alt="block.props.alt || '博客中的图片'"
-            :width="block.props.width || 800"
-            :height="block.props.height || 600"
-            class="my-6 rounded-lg shadow-lg mx-auto"
-            format="auto"
-            quality="auto"
-          />
-        </div>
-      </div>
-    </div>
-  </main>
+      <NuxtLink class="back end" to="/blog"><ArrowLeft :size="17" /> 返回音乐随笔</NuxtLink>
+    </article>
+  </div>
 </template>
 
 <script setup>
-const route = useRoute();
-const { data: doc, pending, error } = await useFetch(`/api/articles/${route.params.slug}`);
+import { ArrowLeft } from 'lucide-vue-next'
 
-const formatDate = (dateString) => {
-  if (!dateString) return '';
-  const date = new Date(dateString);
-  return date.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' });
-};
+definePageMeta({ key: route => route.path })
+const { slug } = useRoute().params
+const path = Array.isArray(slug) ? slug.join('/') : slug
+const { data: doc, pending, error, refresh } = await useFetch(`/api/articles/${encodeURIComponent(path)}`)
 
-useHead({
-  title: () => doc.value?.title || '博客文章',
-  meta: [
-    { name: 'description', content: () => doc.value?.description || '' }
-  ]
-});
+if (import.meta.server && error.value) {
+  setResponseStatus(useRequestEvent(), error.value.statusCode || 500)
+}
+useSeoMeta({
+  title: () => doc.value?.title || '音乐随笔',
+  description: () => doc.value?.description,
+})
 </script>
 
-<style>
-/* 为文章内容提供更好的样式 */
-.prose { color: #d1d5db; }
-.prose h1, .prose h2, .prose h3, .prose h4, .prose h5, .prose h6 { color: #ffffff; }
-
-/* 新增：为二级和三级标题设置不同的大小和间距 */
-.prose h2 {
-  font-size: 1.875rem; /* 等同于 text-3xl */
-  line-height: 2.25rem;
-  margin-top: 2em;
-  margin-bottom: 1em;
-  padding-bottom: 0.3em;
-  border-bottom: 1px solid #4b5563; /* border-gray-600 */
+<style scoped>
+.reading { max-width: 800px; }
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  color: var(--muted);
+  font-size: 14px;
 }
-
-.prose h3 {
-  font-size: 1.5rem; /* 等同于 text-2xl */
-  line-height: 2rem;
-  margin-top: 1.6em;
-  margin-bottom: 0.6em;
+.back:hover, button { color: var(--accent); }
+.end { margin-top: 24px; }
+header { margin: 24px 0 32px; }
+h1 { margin: 0 0 14px; font-size: clamp(29px, 4vw, 46px); line-height: 1.3; }
+time { font-size: 14px; color: var(--muted); letter-spacing: .06em; }
+.cover { display: block; width: 100%; aspect-ratio: 1.85; object-fit: cover; border-radius: 8px; }
+.prose {
+  margin: clamp(24px, 4vw, 44px) 0 0;
+  font-size: clamp(16px, 1.35vw, 18px);
+  line-height: 1.95;
+  overflow-wrap: anywhere;
 }
-
-.prose a { color: #2dd4bf; text-decoration: none; }
-.prose a:hover { text-decoration: underline; }
-.prose blockquote { border-left-color: #5eead4; color: #9ca3af; }
-.prose code { color: #f9fafb; background-color: #374151; padding: 0.2em 0.4em; border-radius: 0.25rem; }
-.prose p { margin-top: 1.25em; margin-bottom: 1.25em; }
-.prose ul, .prose ol { margin-top: 1.25em; margin-bottom: 1.25em; }
+.prose :deep(h2) {
+  margin: 2em 0 .8em;
+  padding-top: 1em;
+  border-top: 1px solid var(--line);
+  font-size: 1.5em;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.prose :deep(h2 small) {
+  display: block;
+  margin-top: .35em;
+  font: normal .72em/1.45 var(--serif, Georgia, serif);
+  color: var(--muted);
+}
+.prose :deep(h3) { margin: 1.7em 0 .6em; font-size: 1.2em; }
+.prose :deep(p) { margin: 0 0 1.25em; }
+.prose :deep(a) { color: var(--accent); text-decoration: underline; text-underline-offset: .24em; }
+.prose :deep(ul), .prose :deep(ol) { margin: 1em 0; padding-left: 1.3em; }
+.prose :deep(li::marker) { color: var(--accent); }
+.prose :deep(blockquote) {
+  margin: 2em 0;
+  padding-left: 1em;
+  border-left: 3px solid var(--accent);
+  color: var(--muted);
+}
+.prose :deep(figure) { margin: 2em 0; }
+.prose :deep(img) {
+  display: block;
+  max-width: 100%;
+  max-height: 500px;
+  margin-inline: auto;
+  border-radius: 6px;
+}
+.prose :deep(figcaption), .prose :deep(.track-caption) {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.65;
+  text-align: center;
+}
 </style>

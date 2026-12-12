@@ -272,17 +272,9 @@ const user = {
         errMsg: 'id ? '
       })
     }
-    const result = await request({
-      url: 'https://c.y.qq.com/fav/fcgi-bin/fcg_get_profile_order_asset.fcg',
-      data: {
-        ct: 20,
-        cid: 205360956,
-        userid: id,
-        reqtype: 2,
-        sin: (pageNo - 1) * pageSize,
-        ein: pageNo * pageSize - 1,
-      }
-    });
+    const {favorites} = await import('../util/catalog.mjs');
+    const result = await request(favorites(id, pageNo, pageSize));
+
     if (Number(raw)) {
       return res.send(result);
     }

@@ -1,23 +1,25 @@
 {
-  "name": "nuxt-app",
+  "name": "valks-music-zone",
   "private": true,
   "type": "module",
+  "engines": { "node": "^20.19.0 || >=22.12.0" },
+  "packageManager": "pnpm@11.25.0",
   "scripts": {
     "build": "nuxt build",
     "dev": "nuxt dev",
-    "generate": "nuxt generate",
     "preview": "nuxt preview",
+    "start": "node .output/server/index.mjs",
+    "test": "node --test backend/test/read-only.test.mjs",
     "postinstall": "nuxt prepare"
   },
   "dependencies": {
-    "@pinia/nuxt": "^0.5.1",
-    "better-sqlite3": "^12.2.0",
+    "@pinia/nuxt": "0.11.3",
     "front-matter": "^4.0.2",
-    "marked": "^16.0.0"
-  },
-  "devDependencies": {
-    "@nuxt/content": "^2.12.1",
-    "@nuxtjs/cloudinary": "^2.5.0",
-    "nuxt": "^3.12.3"
+    "lucide-vue-next": "0.577.0",
+    "marked": "^16.0.0",
+    "nuxt": "3.21.11",
+    "pinia": "^3.0.4",
+    "vue": "^3.5.22",
+    "vue-router": "^4.5.1"
   }
 }

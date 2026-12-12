@@ -1,5 +1,3 @@
-const cheerio = require('cheerio');
-
 const album = {
   // 专辑信息
   '/': async ({req, res, request}) => {
@@ -13,42 +11,29 @@ const album = {
     }
 
     try {
-      const pageInfo = await request(`https://y.qq.com/n/yqq/album/${albummid}.html`, {dataType: 'raw'});
-      const $ = cheerio.load(pageInfo);
-      let albumInfo = {};
-      try {
-        $('script').each((i, content) => {
-          content.children.forEach(({data = ''}) => {
-            if (data.includes('window.__USE_SSR__')) {
-              const {detail} = eval(data.replace(/window\.__/g, 'window__'));
-              albumInfo = {
-                ...detail,
-                name: detail.albumName,
-                subTitle: detail.title,
-                ar: detail.singer,
-                mid: detail.albumMid,
-                publishTime: detail.ctime,
-              }
-              delete albumInfo.singer;
-              delete albumInfo.albumMid;
-            }
-          })
-        })
-      } catch (err) {
-        console.log(err);
+      const {albumDetails} = await import('../util/catalog.mjs');
+      const result = await request(albumDetails(albummid));
+      const {basicInfo, singer, company} = result.albumInfo.data;
+      if (result.albumInfo.code !== 0 || !basicInfo.albumMid) {
+        return res.send({result: 400, errMsg: '找不到专辑'});
       }
-
-      res.send({
+      return res.send({
         result: 100,
-        data: albumInfo,
-      })
+        data: {
+          ...basicInfo,
+          id: basicInfo.albumID,
+          mid: basicInfo.albumMid,
+          name: basicInfo.albumName,
+          title: basicInfo.albumName,
+          subTitle: basicInfo.tranName,
+          ar: singer.singerList,
+          company,
+          publishTime: basicInfo.publishDate,
+        },
+      });
     } catch (err) {
-      res.send({
-        result: 400,
-        errMsg: err.message,
-      })
+      return res.send({result: 400, errMsg: '获取专辑失败'});
     }
-
   },
 
   // 专辑的歌曲信息
@@ -61,28 +46,8 @@ const album = {
         errMsg: 'albummid 不能为空',
       });
     }
-    const result = await request({
-      url: 'https://u.y.qq.com/cgi-bin/musicu.fcg?g_tk=5381&format=json&inCharset=utf8&outCharset=utf-8',
-      data: {
-        data: JSON.stringify({
-          comm: {
-            ct: 24,
-            cv: 10000
-          },
-          albumSonglist: {
-            method: "GetAlbumSongList",
-            param: {
-              albumMid: albummid,
-              albumID: 0,
-              begin: 0,
-              num: 999,
-              order: 2
-            },
-            module: "music.musichallAlbum.AlbumSongList"
-          }
-        })
-      }
-    });
+    const {albumSongs} = await import('../util/catalog.mjs');
+    const result = await request(albumSongs(albummid));
 
     if (Number(raw)) {
       return res.send(result);

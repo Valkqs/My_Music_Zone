@@ -1,72 +1,109 @@
 <template>
-  <div class="bg-cyan-700 text-white min-h-screen antialiased">
-    <!-- Header: 网站头部和导航 -->
-    <header class="sticky top-0 z-50 bg-cyan-700/80 backdrop-blur-sm border-b border-gray-800">
-      <nav class="container mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex items-center justify-between h-16">
-          <!-- 网站Logo/名称 -->
-          <div class="flex-shrink-0">
-            <a href="/" class="flex items-center space-x-2">
-              <!-- 音符SVG图标 -->
-              <svg class="h-8 w-8 text-teal-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 6l12-3" />
-              </svg>
-              <span class="font-bold text-xl text-white">Valk's Music Zone</span>
-            </a>
-          </div>
-          <!-- 导航链接 -->
-          <div class="hidden md:block">
-            <div class="ml-10 flex items-baseline space-x-4">
-              <a href="/" class="text-gray-300 hover:bg-gray-700 hover:text-white px-3 py-2 rounded-md text-sm font-medium">首页</a>
-              <a href="/music" class="text-gray-300 hover:bg-gray-700 hover:text-white px-3 py-2 rounded-md text-sm font-medium">音乐库</a>
-              <a href="/blog" class="text-gray-300 hover:bg-gray-700 hover:text-white px-3 py-2 rounded-md text-sm font-medium">博客</a>
-            </div>
-          </div>
+  <div>
+    <NuxtLoadingIndicator color="#88fae1" :height="2" />
+    <header class="masthead">
+      <div class="wrap top">
+        <NuxtLink class="brand" to="/"><img src="/mark.svg" alt="" width="31" height="31">Valk’s Music Zone</NuxtLink>
+        <nav aria-label="主导航">
+          <NuxtLink to="/" class="nav-link">首页</NuxtLink>
+          <NuxtLink to="/music" class="nav-link" :class="{ active: isLibrary }">音乐库</NuxtLink>
+          <NuxtLink to="/blog" class="nav-link" :class="{ active: route.path.startsWith('/blog/') }">音乐随笔</NuxtLink>
+        </nav>
+        <div class="tools">
+          <form role="search" @submit.prevent="search">
+            <Search :size="17" aria-hidden="true"/>
+            <input ref="box" v-model="query" type="search" maxlength="80" aria-label="搜索音乐" placeholder="搜索歌曲、歌手、专辑" />
+            <kbd v-if="!query">/</kbd>
+          </form>
+          <NuxtLink class="mobile-search icon-button" to="/music?focus=1" aria-label="搜索音乐"><Search :size="21"/></NuxtLink>
+          <button class="avatar" aria-label="关于青衫" @click="about.showModal()">
+            <img src="/avatar.jpg" width="36" height="36" alt="青衫">
+          </button>
         </div>
-      </nav>
+      </div>
     </header>
-
-    <!-- Main Content: 页面内容渲染区 -->
-    <main>
-      <NuxtPage />
-    </main>
-
-    <!-- Footer / Global Music Player -->
-    <footer class="fixed bottom-0 left-0 right-0 z-50">
-      <!-- 这里被替换成了我们创建的全局播放器组件 -->
-      <GlobalPlayer />
-    </footer>
-
-    <!-- 添加一个占位块，防止底部内容被播放器遮挡 -->
-    <div class="h-20"></div> 
+    <main><NuxtPage /></main>
+    <GlobalPlayer />
+    <dialog ref="about" aria-labelledby="about-title" @click.self="about.close()">
+      <div class="biography">
+        <button aria-label="关闭" class="icon-button close" @click="about.close()"><X :size="20"/></button>
+        <img src="/avatar.jpg" width="80" height="80" alt="">
+        <h2 id="about-title">你好，我是青衫</h2>
+        <p>我喜欢摇滚、爵士和古典乐。这里放着我常听的唱片，也记下我在音乐里听到的故事。</p>
+        <p>希望你在这里找到一首喜欢的歌。</p>
+      </div>
+    </dialog>
   </div>
 </template>
 
 <script setup>
-useHead({
-  title: 'Valk\'s Music Zone',
-  meta: [
-    { name: 'description', content: '欢迎来到我的个人音乐空间' }
-  ],
-  link: [
-    { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
-    { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' },
-    { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Lora:wght@400;700&family=Noto+Serif+SC:wght@400;700&display=swap' }
-  ],
-  script: [
-    { src: 'https://cdn.tailwindcss.com' }
-  ],
-  htmlAttrs: {
-    lang: 'zh-CN'
-  },
-  bodyAttrs: {
-    class: 'bg-cyan-700'
-  }
-})
+import { Search, X } from 'lucide-vue-next'
+const route = useRoute()
+const box = ref(null)
+const about = ref(null)
+const query = ref('')
+const isLibrary = computed(() => /^\/(album|singer)\//.test(route.path))
+useHead({ titleTemplate: title => title ? title + ' · Valk’s Music Zone' : 'Valk’s Music Zone' })
+
+function search() {
+  const q = query.value.trim()
+  if (!q) return box.value.focus()
+  navigateTo({ path: '/music', query: { q } })
+  query.value = ''
+  box.value.blur()
+}
+function shortcut(e) {
+  if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || about.value.open ||
+      e.target.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || !box.value.offsetWidth) return
+  e.preventDefault()
+  box.value.focus()
+}
+onMounted(() => window.addEventListener('keydown', shortcut))
+onUnmounted(() => window.removeEventListener('keydown', shortcut))
 </script>
 
-<style>
-body {
-  font-family: "Lora", "Georgia", "Noto Serif SC", "思源宋体", serif;
+<style scoped>
+.masthead { border-bottom: 1px solid #ffffff24; background: var(--bg) }
+.top, .brand, .tools, form, nav, .nav-link { display: flex; align-items: center }
+.top { height: 76px; justify-content: space-between; gap: 28px }
+.brand { gap: 11px; font: bold 24px/1.15 var(--serif); letter-spacing: -.035em; white-space: nowrap }
+nav { align-self: stretch; gap: clamp(28px, 3vw, 50px) }
+.nav-link { position: relative; font-size: 15px; height: 100%; color: #d3ecf2; white-space: nowrap }
+.nav-link:hover, .nav-link.router-link-exact-active, .active { color: white; font-weight: 600 }
+.nav-link.router-link-exact-active::after, .active::after {
+  content: ""; height: 3px; border-radius: 2px; position: absolute; bottom: 0;
+  left: 50%; width: 24px; transform: translateX(-50%); background: var(--accent)
+}
+.tools { gap: 22px }
+form { color: var(--muted); gap: 9px; padding: 0 13px 0 15px; border-radius: 22px; background: #043d532d; height: 37px; width: clamp(214px, 18vw, 270px) }
+input { font-size: 13px; width: 100%; min-width: 0; outline: none; color: white }
+form:focus-within { box-shadow: 0 0 0 1px var(--accent) }
+kbd { font: 13px/18px system-ui; padding: 0 5px; border: 1px solid #ffffff50; border-radius: 4px }
+.avatar img, .biography img { border-radius: 50% }
+.avatar { border-radius: 50%; box-shadow: 0 0 0 1px #ffffff80 }
+.mobile-search { display: none }
+dialog { width: min(400px,90%); padding: 0; background: var(--panel); color: white; border: 1px solid var(--line); border-radius: 16px }
+dialog::backdrop { background: #002c3b88 }
+.biography { padding: 36px; font-size: 15px; line-height: 1.85 }
+.biography h2 { font: bold 26px var(--serif); margin: 18px 0 }
+.biography p { margin-top: 10px; color: var(--muted) }
+.close { position: absolute; right: 12px; top: 12px }
+@media (max-width: 920px) {
+  form { display: none }
+  .mobile-search { display: inline-flex }
+  .tools { gap: 12px }
+  .top { height: 66px }
+}
+@media (max-width: 685px) {
+  .top { flex-wrap: wrap; height: auto; gap: 0; padding-top: 14px }
+  .brand { font-size: 21px; gap: 8px }
+  .brand img { width: 27px; height: 27px }
+  .avatar img { width: 31px; height: 31px }
+  nav { order: 3; width: 100%; height: 48px; gap: 32px }
+  .nav-link { font-size: 14px }
+}
+@media (max-width: 350px) {
+  .brand { font-size: 18px }
+  .tools { gap: 4px }
 }
 </style>

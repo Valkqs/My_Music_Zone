@@ -1,55 +1,62 @@
 <template>
-  <div class="container mx-auto px-4 sm:px-6 lg:px-8 py-12">
-    <h1 class="text-4xl font-bold mb-12 text-white text-center">我的博客</h1>
-
-    <!-- 加载与错误状态 -->
-    <div v-if="pending" class="text-center text-gray-300">正在加载文章...</div>
-    <div v-else-if="error" class="text-center text-red-400">加载文章失败: {{ error.message }}</div>
-
-    <!-- 文章列表 -->
-    <div v-else-if="articles && articles.length" class="space-y-12">
-      <div v-for="article in articles" :key="article.slug">
-        <NuxtLink :to="`/blog/${article.slug}`" class="block group">
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-8 items-center">
-            <!-- 封面图 -->
-            <div class="md:col-span-1 w-full aspect-video rounded-lg overflow-hidden">
-              <CldImage
-                :src="article.cover || 'my-music-site/blog-placeholder'"
-                alt="文章封面"
-                width="400"
-                height="225"
-                class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
-                format="auto"
-                quality="auto"
-              />
-            </div>
-            <!-- 文字内容 -->
-            <div class="md:col-span-2">
-              <p class="text-sm text-gray-400">{{ formatDate(article.date) }}</p>
-              <h2 class="text-2xl font-bold text-white mt-2 group-hover:text-teal-400 transition-colors">
-                {{ article.title }}
-              </h2>
-              <p class="mt-4 text-gray-300 leading-relaxed line-clamp-2">
-                {{ article.description }}
-              </p>
-            </div>
-          </div>
-        </NuxtLink>
-      </div>
+  <div class="wrap subpage">
+    <p class="eyebrow">Journal</p>
+    <h1 class="page-title">音乐随笔</h1>
+    <p v-if="pending" role="status">正在加载随笔…</p>
+    <p v-else-if="error" role="alert">
+      随笔暂时无法加载。<button @click="refresh()">重试</button>
+    </p>
+    <p v-else-if="!articles?.length">暂无随笔</p>
+    <div v-else class="journal">
+      <NuxtLink v-for="article in articles" :key="article.slug" :to="`/blog/${article.slug}`" class="entry">
+        <img v-if="article.cover" :src="article.cover" alt="">
+        <div class="excerpt">
+          <time :datetime="article.date">{{ article.date.replaceAll('-', '.') }}</time>
+          <h2>{{ article.title }}</h2>
+          <p>{{ article.description }}</p>
+        </div>
+        <ArrowUpRight aria-hidden="true" :size="24" :stroke-width="1.6" />
+      </NuxtLink>
     </div>
-    
-    <div v-else class="text-center text-gray-400">暂无文章。</div>
   </div>
 </template>
 
 <script setup>
-// 从我们自己的新 API 获取数据
-const { data: articles, pending, error } = await useFetch('/api/articles');
+import { ArrowUpRight } from 'lucide-vue-next'
 
-// 格式化日期的辅助函数
-const formatDate = (dateString) => {
-  if (!dateString) return '';
-  const date = new Date(dateString)
-  return date.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })
-}
+useSeoMeta({ title: '音乐随笔' })
+const { data: articles, pending, error, refresh } = await useFetch('/api/articles')
 </script>
+
+<style scoped>
+.journal { margin-top: clamp(24px, 4vw, 48px); border-bottom: 1px solid var(--line); }
+.entry {
+  display: flex;
+  align-items: center;
+  gap: clamp(20px, 4vw, 60px);
+  padding-block: clamp(24px, 3vw, 40px);
+  border-top: 1px solid var(--line);
+}
+.entry img {
+  flex: none;
+  width: 28%;
+  max-width: 332px;
+  aspect-ratio: 1.75;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.excerpt { flex: 1; }
+time { color: var(--muted); font-size: 13px; letter-spacing: .06em; font-variant-numeric: tabular-nums; }
+h2 { margin: 12px 0; font-size: clamp(21px, 2.2vw, 32px); line-height: 1.35; }
+.excerpt p { margin: 0; max-width: 40em; color: var(--muted); font-size: 15px; line-height: 1.8; }
+.entry svg { flex: none; }
+h2, .entry svg { transition: color .2s ease; }
+.entry:hover h2, .entry:hover svg, button { color: var(--accent); }
+@media (max-width: 640px) {
+  .entry { display: grid; grid-template-columns: 1fr auto; gap: 16px; }
+  .entry img { grid-column: 1 / -1; width: 100%; max-width: none; }
+  .entry svg { align-self: start; }
+  h2 { margin: 6px 0; }
+  .excerpt p { font-size: 14px; }
+}
+</style>

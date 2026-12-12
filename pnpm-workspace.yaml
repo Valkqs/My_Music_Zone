@@ -1,4 +1,4 @@
-onlyBuiltDependencies:
-  - '@parcel/watcher'
-  - better-sqlite3
-  - esbuild
+allowBuilds:
+  '@parcel/watcher': true
+  better-sqlite3: false
+  esbuild: true
