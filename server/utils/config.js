@@ -1,12 +1,31 @@
-// server/utils/config.js
-// 在这里统一管理您的配置信息
+import * as music from '~/backend/read-only.mjs'
 
-// 您的后端 API 地址
-export const apiBaseUrl = "http://localhost:3300";
+export function musicHandler(action) {
+  return defineEventHandler(async (event) => {
+    try {
+      const result = await action(event, music)
+      if (result == null) throw createError({ statusCode: 404, statusMessage: 'Music not found' })
+      return result
+    } catch (error) {
+      if (error.statusCode === 400 || error.statusCode === 404) throw error
+      // Avoid exposing request URLs, upstream errors or private account data.
+      throw createError({ statusCode: 502, statusMessage: 'Music service unavailable' })
+    }
+  })
+}
 
-// 您的 QQ 音乐账号 ID (uin)
-export const uin = "673451014"; 
+export function requireMusicParam(valid) {
+  if (!valid) throw createError({ statusCode: 400, statusMessage: 'Invalid music query' })
+}
 
-// 您的完整 Cookie 字符串
-// 未来只需要在这里更新一次即可
-export const fullUserCookieString = "RK=vOget0kgQM; ptcz=5ba50f7e1a010412b52405fb88f86a7979d736404472e4774820c1a67e4f99e4; _qpsvr_localtk=0.29102135710071597; pgv_pvid=7541876042; fqm_pvqid=3d585d61-3f35-4ab7-a16e-6ba6050ecfd9; fqm_sessionid=8d937a44-c5cc-44ea-92aa-c6aba7975e18; pgv_info=ssid=s1158230723; ts_last=y.qq.com/; ts_refer=cn.bing.com/; ts_uid=8726969965; login_type=1; psrf_musickey_createtime=1782555989; psrf_qqopenid=24DFB61333DB1AAC7EF9E7C4CFE1D7E2; psrf_qqaccess_token=8F6FA943E130CA4FBE4DF0B4ADE1DAEA; euin=7wSi7e45oe6P; qqmusic_key=Q_H_L_63k3N3_tlzWmFMNBHS4e_qWnmbcHZuV5gQYqh40q1rbYWYEnKWzbqblzmB5T0_X8Eiv63MFlccU7h_veNlyMZF-th; music_ignore_pskey=202306271436Hn@vBj; tmeLoginType=2; wxopenid=; psrf_qqrefresh_token=B539BE8BD2E4ECCBA6945563D7E78C22; wxrefresh_token=; psrf_qqunionid=029F50493A36BBD9ACE1DC5B37461E6E; qm_keyst=Q_H_L_63k3N3_tlzWmFMNBHS4e_qWnmbcHZuV5gQYqh40q1rbYWYEnKWzbqblzmB5T0_X8Eiv63MFlccU7h_veNlyMZF-th; uin=673451014; psrf_access_token_expiresAt=1787739989; wxunionid=";
+export function musicMid(event, name) {
+  const mid = getRouterParam(event, name)
+  requireMusicParam(music.validMid(mid))
+  return mid
+}
+
+export function musicNumber(value, fallback = 1, max = 1000, min = 1) {
+  if (value === undefined) return fallback
+  requireMusicParam(typeof value === 'string' && /^\d+$/.test(value) && Number(value) >= min && Number(value) <= max)
+  return Number(value)
+}
